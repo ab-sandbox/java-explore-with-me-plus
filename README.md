@@ -1,198 +1,155 @@
-# Explore With Me
+## Explore With Me
 
-Временная инструкция по локальному запуску проекта. Полноценный README будет подготовлен после интеграции командных
-модулей.
+Explore With Me is a backend application for discovering events, managing participation requests, and collecting event
+statistics.
 
-## Требования
+### Features
 
-- Java 21
+- Event creation, editing, publication, and moderation.
+- Public event discovery with filtering, sorting, and pagination.
+- Participation requests and participant limits.
+- User and category management.
+- Curated event compilations.
+- Event comments with author management and administrative moderation.
+- API hit tracking and aggregation by URI, including unique IP-based statistics.
+
+### Architecture
+
+The application consists of two independently deployable Spring Boot services, each backed by its own PostgreSQL
+database. The main service communicates with the statistics service over HTTP through a dedicated client module.
+
+```mermaid
+flowchart LR
+    Client[API Consumer] --> Main[Main Service]
+    Main --> MainDB[(Main Database)]
+    Main -->|HTTP / Stats Client| Stats[Statistics Service]
+    Stats --> StatsDB[(Statistics Database)]
+```
+
+#### Project structure
+
+```text
+.
+├── ewm-main-service/
+├── ewm-stats-dto/
+├── ewm-stats-service/
+│   ├── ewm-stats-client/
+│   └── ewm-stats-server/
+├── postman/
+├── ewm-main-service-spec.json
+├── ewm-stats-service-spec.json
+├── docker-compose.yml
+└── pom.xml
+```
+
+| Module             | Responsibility                                                         |
+|--------------------|------------------------------------------------------------------------|
+| `ewm-main-service` | Event management, discovery, participation, compilations, and comments |
+| `ewm-stats-server` | Endpoint hit storage and statistics aggregation                        |
+| `ewm-stats-client` | HTTP integration with the statistics service                           |
+| `ewm-stats-dto`    | Shared statistics API contracts                                        |
+
+### Technology stack
+
+- Java 21, Spring Boot 3.3, Spring MVC
+- Spring Data JPA, Hibernate, PostgreSQL 16, Flyway
+- Maven, Docker, Docker Compose
+- JUnit 5, Mockito, Testcontainers, Postman
+- Checkstyle, SpotBugs, JaCoCo
+- Spring Boot Actuator, OpenAPI, GitHub Actions
+
+### Getting started
+
+#### Prerequisites
+
+- JDK 21
 - Maven
-- Docker и Docker Compose
+- Docker with Docker Compose
 
-## Запуск
-
-Из корневого каталога проекта собрать Maven-модули:
+#### Build and run
 
 ```bash
+git clone https://github.com/ab-sandbox/java-explore-with-me-plus.git
+cd java-explore-with-me-plus
+
 mvn clean package -DskipTests
-```
-
-Собрать Docker-образы и запустить контейнеры:
-
-```bash
 docker compose up -d --build
-```
-
-Проверить состояние контейнеров:
-
-```bash
 docker compose ps
 ```
 
-## Доступные сервисы
+| Service             | Local address           |
+|---------------------|-------------------------|
+| Main API            | `http://localhost:8080` |
+| Statistics API      | `http://localhost:9090` |
+| Main database       | `localhost:6542`        |
+| Statistics database | `localhost:6541`        |
 
-| Сервис                       | Адрес                 |
-|------------------------------|-----------------------|
-| Основной API                 | http://localhost:8080 |
-| API статистики               | http://localhost:9090 |
-| PostgreSQL основного сервиса | localhost:6542        |
-| PostgreSQL статистики        | localhost:6541        |
-
-## Проверка
-
-Проверить доступность приложений:
+Check application health:
 
 ```bash
 curl http://localhost:8080/actuator/health
 curl http://localhost:9090/actuator/health
 ```
 
-Ожидаемый ответ:
-
-```json
-{
-  "status": "UP"
-}
-```
-
-Проверить публичный API мероприятий:
-
-```bash
-curl http://localhost:8080/events
-```
-
-## Остановка
+Stop the application:
 
 ```bash
 docker compose down
 ```
 
-Команда останавливает и удаляет контейнеры проекта без явного удаления томов с данными.
+### API overview
 
-## API мероприятий
+The main API separates public, user-scoped, and administrative operations.
 
-Основной сервис (`ewm-main-service`) реализует создание, редактирование, модерацию и публичный поиск мероприятий.
+| API            | Base paths                                                                                     |
+|----------------|------------------------------------------------------------------------------------------------|
+| Public         | `/events`, `/categories`, `/compilations`                                                      |
+| User-scoped    | `/users/{userId}/events`, `/users/{userId}/requests`, `/users/{userId}/comments`               |
+| Administrative | `/admin/users`, `/admin/events`, `/admin/categories`, `/admin/compilations`, `/admin/comments` |
+| Statistics     | `POST /hit`, `GET /stats`                                                                      |
 
-Базовый адрес API: `http://localhost:8080`.
-
-### Эндпоинты
-
-**Личный API организатора**
-
-| Метод | Эндпоинт                           | Описание                                 |
-|-------|------------------------------------|------------------------------------------|
-| POST  | `/users/{userId}/events`           | Создание мероприятия                     |
-| GET   | `/users/{userId}/events`           | Получение мероприятий пользователя       |
-| GET   | `/users/{userId}/events/{eventId}` | Получение мероприятия пользователя по ID |
-| PATCH | `/users/{userId}/events/{eventId}` | Редактирование мероприятия               |
-
-**Административный API**
-
-| Метод | Эндпоинт                  | Описание                                              |
-|-------|---------------------------|-------------------------------------------------------|
-| GET   | `/admin/events`           | Поиск мероприятий с фильтрацией                       |
-| PATCH | `/admin/events/{eventId}` | Редактирование, публикация или отклонение мероприятия |
-
-**Публичный API**
-
-| Метод | Эндпоинт            | Описание                                    |
-|-------|---------------------|---------------------------------------------|
-| GET   | `/events`           | Поиск опубликованных мероприятий            |
-| GET   | `/events/{eventId}` | Получение опубликованного мероприятия по ID |
-
-### Жизненный цикл мероприятия
-
-При создании мероприятие получает статус `PENDING` и ожидает модерации.
-
-- `PENDING` — ожидает рассмотрения администратором.
-- `PUBLISHED` — опубликовано и доступно в публичном API.
-- `CANCELED` — отменено или отклонено.
-
-Администратор может опубликовать мероприятие в статусе `PENDING` или отклонить мероприятие, которое ещё не опубликовано.
-
-Организатор может редактировать мероприятия в статусах `PENDING` и `CANCELED`, отправлять их на повторное рассмотрение
-или отменять рассмотрение.
-
-При создании мероприятия дата начала должна быть не раньше чем через два часа. При публикации — не раньше чем через один
-час.
-
-### Публичный поиск
-
-`GET /events` поддерживает следующие параметры:
-
-| Параметр                 | Назначение                                       |
-|--------------------------|--------------------------------------------------|
-| `text`                   | Поиск по аннотации и описанию без учёта регистра |
-| `categories`             | Фильтрация по категориям                         |
-| `paid`                   | Платное или бесплатное мероприятие               |
-| `rangeStart`, `rangeEnd` | Интервал дат проведения                          |
-| `onlyAvailable`          | Только мероприятия со свободными местами         |
-| `sort`                   | `EVENT_DATE` или `VIEWS`                         |
-| `from`, `size`           | Пагинация                                        |
-
-Если границы диапазона дат не указаны, возвращаются только будущие мероприятия.
-
-Пример:
+#### Discover events
 
 ```bash
-curl -G "http://localhost:8080/events" \
+curl -G http://localhost:8080/events \
   --data-urlencode "sort=EVENT_DATE" \
   --data-urlencode "from=0" \
   --data-urlencode "size=10"
 ```
 
-### Интеграция со статистикой
-
-Основной сервис взаимодействует с сервисом статистики через HTTP-клиент.
-
-- При обращении к публичным эндпоинтам `/events` и `/events/{eventId}` регистрируются просмотры.
-- Количество просмотров включается в DTO мероприятий через поле `views`.
-- Для получения статистики используется сервис `stats-server` (порт `9090`).
-- Статистика просмотров мероприятий запрашивается с учётом уникальных IP-адресов.
-
-### Интеграция с другими модулями
-
-**Пользователи и категории**
-
-При создании мероприятия проверяется существование организатора и категории. Соответствующие сущности используются в
-модели мероприятия.
-
-**Заявки на участие**
-
-Интеграция с модулем заявок пока не завершена:
-
-- `confirmedRequests` временно возвращает `0`.
-- `onlyAvailable=true` пока не реализован и возвращает `501 Not Implemented`.
-- После подключения модуля заявок потребуется получать количество подтверждённых заявок и учитывать ограничение
-  `participantLimit`.
-
-### Обработка ошибок
-
-API использует единый формат `ApiError`, соответствующий спецификации проекта.
-
-Основные HTTP-статусы:
-
-- `400 Bad Request` — некорректные параметры или ошибки валидации.
-- `404 Not Found` — запрошенная сущность не найдена.
-- `409 Conflict` — нарушение бизнес-правил, например попытка опубликовать мероприятие в неподходящем статусе.
-- `501 Not Implemented` — временно не реализованная проверка доступности мест.
-
-### Проверка
-
-Получение опубликованных мероприятий:
+#### Retrieve event comments
 
 ```bash
-curl http://localhost:8080/events
+curl http://localhost:8080/events/1/comments
 ```
 
-Получение статистики публичного API:
+The example assumes an existing event with ID `1`.
+
+#### API contracts
+
+- [Main service OpenAPI specification](ewm-main-service-spec.json)
+- [Statistics service OpenAPI specification](ewm-stats-service-spec.json)
+- [Comments API Postman collection](postman/feature.json)
+
+### Testing and code quality
+
+Run automated tests (Docker must be available for Testcontainers):
 
 ```bash
-curl -G "http://localhost:9090/stats" \
-  --data-urlencode "start=2026-11-25 00:00:00" \
-  --data-urlencode "end=2026-11-26 00:00:00" \
-  --data-urlencode "uris=/events" \
-  --data-urlencode "unique=false"
+mvn clean test
 ```
 
-Даты в запросе статистики необходимо выбирать в соответствии с периодом тестирования.
+Run the configured static analysis and coverage profiles:
+
+```bash
+mvn clean verify -Pcheck,coverage
+```
+
+The repository includes unit tests, database integration tests, and a Postman collection for the comments API. The
+existing pull request workflow delegates API testing to the original Yandex Practicum reusable workflow.
+
+### Project background
+
+Originally developed as a collaborative graduation project for the Yandex Practicum Java development program.
+
+[Original team repository](https://github.com/ann-kefri/java-explore-with-me-plus)
