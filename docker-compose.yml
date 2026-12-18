@@ -1,6 +1,8 @@
 services:
   stats-server:
-    build: ewm-stats-service/ewm-stats-server
+    build:
+      context: .
+      dockerfile: ewm-stats-service/ewm-stats-server/Dockerfile
     image: ewm-stats-server
     container_name: ewm-stats-server
     ports:
@@ -29,7 +31,9 @@ services:
       retries: 10
 
   ewm-service:
-    build: ewm-main-service
+    build:
+      context: .
+      dockerfile: ewm-main-service/Dockerfile
     image: ewm-main-service
     container_name: ewm-main-service
     ports:
