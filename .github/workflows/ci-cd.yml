@@ -46,3 +46,34 @@ jobs:
             **/target/surefire-reports/
             **/target/failsafe-reports/
           retention-days: 30
+  sast:
+    name: SAST - Semgrep
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    container:
+      image: semgrep/semgrep
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run Semgrep
+        run: |
+          mkdir -p reports
+
+          semgrep scan \
+            --config p/java \
+            --config p/owasp-top-ten \
+            --json \
+            --output reports/semgrep.json \
+            --error \
+            .
+
+      - name: Upload SAST report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sast-report
+          path: reports/semgrep.json
+          retention-days: 30
