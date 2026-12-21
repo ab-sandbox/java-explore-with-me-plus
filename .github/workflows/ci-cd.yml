@@ -109,8 +109,8 @@ jobs:
           java-version: '21'
           cache: maven
 
-      - name: Build application and generate SBOM
-        run: mvn -B -ntp clean package -DskipTests
+      - name: Generate aggregate SBOM
+        run: mvn -B -ntp cyclonedx:makeAggregateBom
 
       - name: Prepare and validate SBOM
         run: |

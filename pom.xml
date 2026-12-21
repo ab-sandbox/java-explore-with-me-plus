@@ -36,15 +36,6 @@
                 <groupId>org.cyclonedx</groupId>
                 <artifactId>cyclonedx-maven-plugin</artifactId>
                 <version>2.9.1</version>
-                <executions>
-                    <execution>
-                        <id>generate-sbom</id>
-                        <phase>package</phase>
-                        <goals>
-                            <goal>makeAggregateBom</goal>
-                        </goals>
-                    </execution>
-                </executions>
                 <configuration>
                     <projectType>application</projectType>
                     <schemaVersion>1.6</schemaVersion>
@@ -57,6 +48,7 @@
                     <outputReactorProjects>false</outputReactorProjects>
                     <outputFormat>json</outputFormat>
                     <outputName>bom</outputName>
+                    <outputDirectory>${project.build.directory}</outputDirectory>
                 </configuration>
             </plugin>
         </plugins>
