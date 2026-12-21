@@ -109,26 +109,35 @@ jobs:
           java-version: '21'
           cache: maven
 
-      - name: Build application artifacts
+      - name: Build application and generate SBOM
         run: mvn -B -ntp clean package -DskipTests
 
-      - name: Prepare scan targets
+      - name: Prepare and validate SBOM
         run: |
-          mkdir -p scan-targets reports
+          mkdir -p reports
 
-          cp ewm-main-service/target/*.jar \
-            scan-targets/
+          cp target/bom.json reports/bom.json
 
-          cp ewm-stats-service/ewm-stats-server/target/*.jar \
-            scan-targets/
+          jq -e '
+            [.components[]? |
+              select((.purl // "") | startswith("pkg:maven/"))
+            ] | length > 0
+          ' reports/bom.json
 
-          ls -lh scan-targets/
+          jq '{
+            format: .bomFormat,
+            version: .specVersion,
+            components: (.components | length)
+          }' reports/bom.json
 
-      - name: Run Trivy dependency scan
+      - name: Run Trivy SBOM scan
         uses: aquasecurity/trivy-action@a9c7b0f06e461e9d4b4d1711f154ee024b8d7ab8 # v0.36.0
+        env:
+          TRIVY_LIST_ALL_PKGS: 'true'
         with:
-          scan-type: fs
-          scan-ref: scan-targets
+          version: 'v0.70.0'
+          scan-type: sbom
+          scan-ref: reports/bom.json
           scanners: vuln
           vuln-type: library
           format: json
@@ -136,6 +145,19 @@ jobs:
           severity: UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL
           exit-code: '0'
           cache: true
+
+      - name: Validate SCA report
+        run: |
+          jq -e '
+            [.Results[]? | .Packages[]?] | length > 0
+          ' reports/trivy-sca.json
+
+          jq '{
+            packages: ([.Results[]? | .Packages[]?] | length),
+            vulnerabilities: (
+              [.Results[]? | .Vulnerabilities[]?] | length
+            )
+          }' reports/trivy-sca.json
 
       - name: Generate SARIF report
         run: |
