@@ -230,3 +230,56 @@ jobs:
           name: secret-scanning-report
           path: reports/gitleaks.json
           retention-days: 30
+
+  docker-build:
+    name: Docker Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    needs:
+      - test
+      - sast
+      - sca
+      - secrets
+
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Build Docker images
+        run: docker compose build
+
+      - name: Inspect Docker images
+        run: |
+          docker image inspect \
+            ewm-main-service:latest \
+            ewm-stats-server:latest \
+            --format '{{.RepoTags}} ID={{.Id}} User={{.Config.User}} Size={{.Size}}'
+
+      - name: Export Docker images
+        run: |
+          mkdir -p artifacts
+
+          docker save \
+            ewm-main-service:latest \
+            ewm-stats-server:latest \
+            | gzip -1 > artifacts/images.tar.gz
+
+          cd artifacts
+          sha256sum images.tar.gz > images.tar.gz.sha256
+
+          ls -lh
+
+      - name: Upload Docker images
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: docker-images
+          path: artifacts/
+          retention-days: 7
+          compression-level: 0
+          if-no-files-found: error
