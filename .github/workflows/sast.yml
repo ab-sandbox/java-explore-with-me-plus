@@ -1,0 +1,39 @@
+name: SAST - Semgrep
+
+on:
+  workflow_call:
+
+jobs:
+  sast:
+    name: SAST - Semgrep
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    permissions:
+      contents: read
+      security-events: write
+
+    container:
+      image: semgrep/semgrep:1.189.0
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Run Semgrep
+        run: bash .github/scripts/scan-sast.sh
+
+      - name: Upload SAST reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: sast-report
+          path: reports/
+          retention-days: 30
+
+      - name: Publish SARIF to GitHub Code Scanning
+        if: ${{ always() && hashFiles('reports/semgrep.sarif') != '' }}
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
+        with:
+          sarif_file: reports/semgrep.sarif
+          category: semgrep
