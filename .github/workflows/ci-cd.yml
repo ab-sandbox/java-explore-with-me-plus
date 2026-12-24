@@ -43,3 +43,14 @@ jobs:
       - sca
       - secrets
     uses: ./.github/workflows/docker-build.yml
+
+  image-scan:
+    needs: docker-build
+    permissions:
+      contents: read
+      security-events: write
+    uses: ./.github/workflows/image-scan.yml
+
+  e2e:
+    needs: docker-build
+    uses: ./.github/workflows/e2e.yml
