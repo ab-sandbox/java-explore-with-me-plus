@@ -54,3 +54,13 @@ jobs:
   e2e:
     needs: docker-build
     uses: ./.github/workflows/e2e.yml
+
+  publish:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs:
+      - image-scan
+      - e2e
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/publish.yml
