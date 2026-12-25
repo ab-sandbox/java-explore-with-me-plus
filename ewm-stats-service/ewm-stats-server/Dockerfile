@@ -11,6 +11,8 @@ RUN mvn -B -ntp \
 
 FROM eclipse-temurin:21-jre-alpine AS runtime
 
+RUN apk upgrade --no-cache
+
 WORKDIR /app
 
 RUN addgroup -S app && adduser -S -G app app
