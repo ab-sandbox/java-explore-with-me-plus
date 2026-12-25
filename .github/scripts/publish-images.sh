@@ -28,8 +28,8 @@ publish_image() {
     docker tag "${image}:latest" "$release_ref"
     docker tag "${image}:latest" "$commit_ref"
 
-    docker push "$release_ref"
-    docker push "$commit_ref"
+    docker push --platform linux/amd64 "$release_ref"
+    docker push --platform linux/amd64 "$commit_ref"
 
     local digest_ref
 
